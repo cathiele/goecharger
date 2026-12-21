@@ -32,6 +32,16 @@ class GoeChargerStatusMapper:
             except IndexError:
                 return 0
 
+        def nrgValue(index, divisor=1):
+            # Older firmwares send integers, newer ones (e.g. 060.x) floats
+            # such as 234.6699982. Keep the fractional part instead of
+            # truncating it, but return exactly the same values as before
+            # for integer input.
+            value = float(valueOrNull(status.get('nrg', []), index)) / divisor
+            if divisor == 1 and value.is_integer():
+                return int(value)
+            return round(value, 3)
+
         try:
             phase = int(status.get('pha'))
 
@@ -108,22 +118,22 @@ class GoeChargerStatusMapper:
             'energy_by_token': energy_by_token,
             'wifi': wifi,
 
-            'u_l1': int(valueOrNull(status.get('nrg', []), GoeCharger.U_L1)),
-            'u_l2': int(valueOrNull(status.get('nrg', []), GoeCharger.U_L2)),
-            'u_l3': int(valueOrNull(status.get('nrg', []), GoeCharger.U_L3)),
-            'u_n': int(valueOrNull(status.get('nrg', []), GoeCharger.U_N)),
-            'i_l1': int(valueOrNull(status.get('nrg', []), GoeCharger.I_L1)) / 10.0,
-            'i_l2': int(valueOrNull(status.get('nrg', []), GoeCharger.I_L2)) / 10.0,
-            'i_l3': int(valueOrNull(status.get('nrg', []), GoeCharger.I_L3)) / 10.0,
-            'p_l1': int(valueOrNull(status.get('nrg', []), GoeCharger.P_L1)) / 10.0,
-            'p_l2': int(valueOrNull(status.get('nrg', []), GoeCharger.P_L2)) / 10.0,
-            'p_l3': int(valueOrNull(status.get('nrg', []), GoeCharger.P_L3)) / 10.0,
-            'p_n': int(valueOrNull(status.get('nrg', []), GoeCharger.P_N)) / 10.0,
-            'p_all': int(valueOrNull(status.get('nrg', []), GoeCharger.P_ALL)) / 100.0,
-            'lf_l1': int(valueOrNull(status.get('nrg', []), GoeCharger.LF_L1)),
-            'lf_l2': int(valueOrNull(status.get('nrg', []), GoeCharger.LF_L2)),
-            'lf_l3': int(valueOrNull(status.get('nrg', []), GoeCharger.LF_L3)),
-            'lf_n': int(valueOrNull(status.get('nrg', []), GoeCharger.LF_N)),
+            'u_l1': nrgValue(GoeCharger.U_L1),
+            'u_l2': nrgValue(GoeCharger.U_L2),
+            'u_l3': nrgValue(GoeCharger.U_L3),
+            'u_n': nrgValue(GoeCharger.U_N),
+            'i_l1': nrgValue(GoeCharger.I_L1, 10.0),
+            'i_l2': nrgValue(GoeCharger.I_L2, 10.0),
+            'i_l3': nrgValue(GoeCharger.I_L3, 10.0),
+            'p_l1': nrgValue(GoeCharger.P_L1, 10.0),
+            'p_l2': nrgValue(GoeCharger.P_L2, 10.0),
+            'p_l3': nrgValue(GoeCharger.P_L3, 10.0),
+            'p_n': nrgValue(GoeCharger.P_N, 10.0),
+            'p_all': nrgValue(GoeCharger.P_ALL, 100.0),
+            'lf_l1': nrgValue(GoeCharger.LF_L1),
+            'lf_l2': nrgValue(GoeCharger.LF_L2),
+            'lf_l3': nrgValue(GoeCharger.LF_L3),
+            'lf_n': nrgValue(GoeCharger.LF_N),
 
             'firmware': firmware,
             'serial_number': serial_number,

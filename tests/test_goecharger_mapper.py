@@ -147,3 +147,23 @@ class TestGoeChargerMapper(TestCase):
         self.assertEqual(0, GoeChargerStatusMapper().mapApiStatusResponse(SAMPLE_API_STATUS_RESPONSE).get('cable_lock_mode'))
 
     
+    def test_map_nrg_integer_values(self):
+        # Older firmwares send integers: values and types must not change.
+        status = self.__helper_get_mapped_key('nrg', [230, 231, 232, 2, 160, 161, 162, 368, 370, 372, 0, 1110, 99, 98, 97, 0])
+        self.assertEqual(230, status.get('u_l1'))
+        self.assertIsInstance(status.get('u_l1'), int)
+        self.assertEqual(16.0, status.get('i_l1'))
+        self.assertEqual(36.8, status.get('p_l1'))
+        self.assertEqual(11.1, status.get('p_all'))
+        self.assertEqual(99, status.get('lf_l1'))
+        self.assertIsInstance(status.get('lf_l1'), int)
+
+    def test_map_nrg_float_values(self):
+        # Firmware 060.x (hardware v3) sends floats: keep the decimals.
+        status = self.__helper_get_mapped_key('nrg', [234.6699982, 232.8099976, 233.7400055, 3.410000086, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        self.assertEqual(234.67, status.get('u_l1'))
+        self.assertEqual(232.81, status.get('u_l2'))
+        self.assertEqual(233.74, status.get('u_l3'))
+        self.assertEqual(3.41, status.get('u_n'))
+        self.assertEqual(0.0, status.get('i_l1'))
+        self.assertEqual(0, status.get('lf_l1'))
