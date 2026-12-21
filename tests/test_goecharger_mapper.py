@@ -167,3 +167,14 @@ class TestGoeChargerMapper(TestCase):
         self.assertEqual(3.41, status.get('u_n'))
         self.assertEqual(0.0, status.get('i_l1'))
         self.assertEqual(0, status.get('lf_l1'))
+
+    def test_map_nrg_charging_hardware_v3_firmware_060(self):
+        # Recorded on a hardware v3 charger, firmware 60.6, charging on one phase.
+        status = self.__helper_get_mapped_key('nrg', [234.3600006, 232.8099976, 233.7400055, 2.789999962, 58, 0, 0, 13, 0, 0, 0, 131, 94.92147064, 0, 0, 100])
+        self.assertEqual(234.36, status.get('u_l1'))
+        self.assertEqual(2.79, status.get('u_n'))
+        self.assertEqual(5.8, status.get('i_l1'))
+        self.assertEqual(1.3, status.get('p_l1'))
+        self.assertEqual(1.31, status.get('p_all'))
+        self.assertEqual(94.921, status.get('lf_l1'))
+        self.assertEqual(100, status.get('lf_n'))
