@@ -178,3 +178,30 @@ class TestGoeChargerMapper(TestCase):
         self.assertEqual(1.31, status.get('p_all'))
         self.assertEqual(94.921, status.get('lf_l1'))
         self.assertEqual(100, status.get('lf_n'))
+
+    def test_map_temperatures(self):
+        status = self.__helper_get_mapped_key('tma', [30.55, 31.55, 32.55, 33.55])
+        self.assertEqual(32, status.get('charger_temp'))
+        self.assertEqual([30.55, 31.55, 32.55, 33.55], [status.get('charger_temp%d' % i) for i in range(4)])
+
+    def test_map_temperatures_old_firmware_tmp_only(self):
+        apiResponse = dict(SAMPLE_API_STATUS_RESPONSE)
+        del apiResponse['tma']
+        status = GoeChargerStatusMapper().mapApiStatusResponse(apiResponse)
+        self.assertEqual(32, status.get('charger_temp'))
+        self.assertEqual([None, None, None, None], [status.get('charger_temp%d' % i) for i in range(4)])
+
+    def test_map_temperatures_not_reported(self):
+        # Firmware 060.x on hardware v3 sends neither 'tmp' nor 'tma'.
+        apiResponse = dict(SAMPLE_API_STATUS_RESPONSE)
+        del apiResponse['tma']
+        del apiResponse['tmp']
+        status = GoeChargerStatusMapper().mapApiStatusResponse(apiResponse)
+        self.assertIsNone(status.get('charger_temp'))
+        self.assertEqual([None, None, None, None], [status.get('charger_temp%d' % i) for i in range(4)])
+
+    def test_map_temperatures_empty_status(self):
+        # Charger not reachable: unchanged behaviour.
+        status = GoeChargerStatusMapper().mapApiStatusResponse({})
+        self.assertEqual(0, status.get('charger_temp'))
+        self.assertEqual([0.0, 0.0, 0.0, 0.0], [status.get('charger_temp%d' % i) for i in range(4)])

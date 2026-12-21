@@ -61,8 +61,17 @@ class GoeChargerStatusMapper:
             t2 = float(valueOrNull(status.get('tma', []), GoeCharger.TMA_2))
             t3 = float(valueOrNull(status.get('tma', []), GoeCharger.TMA_3))
             charger_temp = round(int((t0 + t1 + t2 + t3) / 4), 2)
+            charger_temps = [round(t, 2) for t in (t0, t1, t2, t3)]
+        elif status and 'tmp' not in status:
+            # Some firmwares (e.g. 060.x on hardware v3) report no temperature
+            # via API v1 at all: report it as unknown instead of 0 degrees.
+            charger_temp = None
+            charger_temps = [None] * 4
         else:
             charger_temp = int(status.get('tmp', 0))  # Deprecated: Just for chargers with old firmware
+            # Old firmwares only send 'tmp'; no per-sensor values are known.
+            # An empty status (charger not reachable) keeps the previous 0 values.
+            charger_temps = [None] * 4 if status else [0.0] * 4
 
         current_session_charged_energy = round(int(status.get('dws', 0)) / 360000.0, 5)
         charge_limit = int(status.get('dwo', 0)) / 10.0
@@ -106,10 +115,10 @@ class GoeChargerStatusMapper:
             'post_contactor_l2': post_contactor_l2,
             'post_contactor_l3': post_contactor_l3,
             'charger_temp': charger_temp,  # Deprecated: Just for chargers with old firmware
-            'charger_temp0': round(float(valueOrNull(status.get('tma', []), GoeCharger.TMA_0)), 2),
-            'charger_temp1': round(float(valueOrNull(status.get('tma', []), GoeCharger.TMA_1)), 2),
-            'charger_temp2': round(float(valueOrNull(status.get('tma', []), GoeCharger.TMA_2)), 2),
-            'charger_temp3': round(float(valueOrNull(status.get('tma', []), GoeCharger.TMA_3)), 2),
+            'charger_temp0': charger_temps[0],
+            'charger_temp1': charger_temps[1],
+            'charger_temp2': charger_temps[2],
+            'charger_temp3': charger_temps[3],
             'current_session_charged_energy': round(current_session_charged_energy, 5),
             'charge_limit': charge_limit,
             'adapter': adapter,
