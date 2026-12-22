@@ -482,3 +482,71 @@ async def test_v2_settings_invalid(
     async with GoeCharger(await serve(fake), api_version=ApiVersion.V2) as charger:
         with pytest.raises(ValueError, match=message):
             await call(charger)
+
+
+# --- requests of the API v1 (same as the old library goecharger) ---
+
+V1_SETTERS = [
+    (lambda c: c.async_set_allow_charging(True), "alw=1"),
+    (lambda c: c.async_set_allow_charging(False), "alw=0"),
+    (lambda c: c.async_set_current(10), "amx=10"),
+    (lambda c: c.async_set_current(6), "amx=6"),
+    (lambda c: c.async_set_current(32), "amx=32"),
+    (lambda c: c.async_set_current(16, persist=True), "amp=16"),
+    (lambda c: c.async_set_absolute_max_current(20), "ama=20"),
+    (lambda c: c.async_set_charge_limit(5.5), "dwo=55"),
+    (lambda c: c.async_set_charge_limit(18), "dwo=180"),
+    (lambda c: c.async_set_charge_limit(0), "dwo=0"),
+    (lambda c: c.async_set_charge_limit(None), "dwo=0"),
+    # Rounded to 0.1 kWh (the old library cut off: 2.29 kWh became 2.2)
+    (lambda c: c.async_set_charge_limit(0.57), "dwo=6"),
+    (lambda c: c.async_set_charge_limit(2.29), "dwo=23"),
+    (lambda c: c.async_set_stop_mode(StopMode.KWH), "stp=2"),
+    (lambda c: c.async_set_stop_mode(StopMode.MANUAL), "stp=0"),
+    (lambda c: c.async_set_cable_lock_mode(CableLockMode.UNLOCK_CAR_FIRST), "ust=0"),
+    (lambda c: c.async_set_cable_lock_mode(CableLockMode.AUTOMATIC), "ust=1"),
+    (lambda c: c.async_set_cable_lock_mode(CableLockMode.LOCKED), "ust=2"),
+    (lambda c: c.async_set_access_control(AccessControl.OPEN), "ast=0"),
+    (lambda c: c.async_set_access_control(AccessControl.RFID_APP), "ast=1"),
+    (lambda c: c.async_set_access_control(AccessControl.AUTOMATIC), "ast=2"),
+    (lambda c: c.async_set_led_colors(standby=0x00FFFF), "cid=65535"),
+    (lambda c: c.async_set_led_colors(charging=0x0000FF), "cch=255"),
+    (lambda c: c.async_set_led_colors(finished=0x00FF00), "cfi=65280"),
+    (lambda c: c.async_set_led_brightness(0), "lbr=0"),
+    (lambda c: c.async_set_led_brightness(255), "lbr=255"),
+    # The old library sent r2x, which is not an API v1 key
+    (lambda c: c.async_set_led_auto_off(True), "lse=1"),
+    (lambda c: c.async_set_button_current(1, 10), "al1=10"),
+    (lambda c: c.async_set_button_current(5, 0), "al5=0"),
+]
+
+
+@pytest.mark.parametrize(("call", "payload"), V1_SETTERS)
+async def test_v1_request(
+    fake: FakeCharger, serve: Serve, call: Callable[[GoeCharger], Any], payload: str
+) -> None:
+    """Each setter sends exactly this request with the API v1."""
+    async with GoeCharger(await serve(fake), api_version=ApiVersion.V1) as charger:
+        await call(charger)
+    assert fake.requests == [f"/mqtt?payload={payload}"]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda c: c.async_set_current(40),
+        lambda c: c.async_set_current(2),
+        lambda c: c.async_set_absolute_max_current(33),
+        lambda c: c.async_set_led_brightness(300),
+        lambda c: c.async_set_led_brightness(-1),
+        lambda c: c.async_set_charge_limit(-1),
+    ],
+)
+async def test_v1_invalid_values(
+    fake: FakeCharger, serve: Serve, call: Callable[[GoeCharger], Any]
+) -> None:
+    """Values out of range raise ValueError and send nothing (the old library clamped)."""
+    async with GoeCharger(await serve(fake), api_version=ApiVersion.V1) as charger:
+        with pytest.raises(ValueError, match="must be"):
+            await call(charger)
+    assert fake.requests == []

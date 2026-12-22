@@ -181,9 +181,8 @@ All errors derive from `GoeChargerError`:
 | `setLedAutoTurnOff(b)` | `async_set_led_auto_off(b)` |
 | `setButtonCurrentValue(s, a)` | `async_set_button_current(s, a)` |
 
-`tests/test_parity.py` runs both libraries against the same simulated charger
-and checks, for every call, that the same request reaches the charger (byte
-by byte) and that the same values are read. Intentional differences:
+The same requests reach the charger and the same values are read, with
+these intentional differences:
 
 - **Values out of range** raise `ValueError` (before: silently clamped to 6-32 A or 0-255).
 - **Charge limit** is rounded to 0.1 kWh (before: cut off, 2.29 kWh became 2.2).
