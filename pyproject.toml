@@ -1,0 +1,96 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aiogoecharger"
+version = "0.1.0"
+description = "Asynchronous Python client for the local HTTP API (v1 and v2) of the go-eCharger"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.13"
+authors = [{ name = "vistalba" }]
+keywords = ["go-e", "go-eCharger", "wallbox", "ev", "charger", "asyncio", "home-assistant"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Home Automation",
+    "Typing :: Typed",
+]
+dependencies = ["aiohttp>=3.10", "yarl>=1.9"]
+
+[project.urls]
+Homepage = "https://github.com/vistalba/aiogoecharger"
+Issues = "https://github.com/vistalba/aiogoecharger/issues"
+Changelog = "https://github.com/vistalba/aiogoecharger/releases"
+
+[dependency-groups]
+dev = [
+    "goecharger==0.0.16",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "pytest-cov>=6.0",
+    "requests>=2.32",
+    "ruff>=0.8",
+]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aiogoecharger"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "--strict-markers"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["aiogoecharger"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 100
+exclude_also = ["if TYPE_CHECKING:"]
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+mypy_path = "src"
+packages = ["aiogoecharger"]
+
+[[tool.mypy.overrides]]
+module = ["goecharger.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "COM812",  # conflicts with the formatter
+    "D203",    # one-blank-line-before-class
+    "D213",    # multi-line-summary-second-line
+    "TRY003",  # long messages outside the exception class
+    "EM101",
+    "EM102",
+    "CPY001",  # no copyright header per file
+    "ANN401",  # JSON values are Any
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["TC003", "S101", "PLR2004", "D", "ANN401", "SLF001", "FBT", "ARG001", "INP001"]
+"scripts/**" = ["T201", "INP001", "S"]
