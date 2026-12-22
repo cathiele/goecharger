@@ -56,12 +56,15 @@ class GoeChargerStatusMapper:
             post_contactor_l1 = post_contactor_l2 = post_contactor_l3 = 'unknown'
 
         if len(status.get('tma', [])) > 0:
-            t0 = float(valueOrNull(status.get('tma', []), GoeCharger.TMA_0))
-            t1 = float(valueOrNull(status.get('tma', []), GoeCharger.TMA_1))
-            t2 = float(valueOrNull(status.get('tma', []), GoeCharger.TMA_2))
-            t3 = float(valueOrNull(status.get('tma', []), GoeCharger.TMA_3))
-            charger_temp = round(int((t0 + t1 + t2 + t3) / 4), 2)
-            charger_temps = [round(t, 2) for t in (t0, t1, t2, t3)]
+            # A sensor can send null: it is unknown and not part of the mean.
+            temps = [valueOrNull(status.get('tma', []), index)
+                     for index in (GoeCharger.TMA_0, GoeCharger.TMA_1, GoeCharger.TMA_2, GoeCharger.TMA_3)]
+            charger_temps = [None if t is None else round(float(t), 2) for t in temps]
+            known = [float(t) for t in temps if t is not None]
+            if all(t is None for t in status.get('tma', [])[:4]):
+                charger_temp = None
+            else:
+                charger_temp = round(int(sum(known) / len(known)), 2)
         elif status and 'tmp' not in status:
             # Some firmwares (e.g. 060.x on hardware v3) report no temperature
             # via API v1 at all: report it as unknown instead of 0 degrees.
