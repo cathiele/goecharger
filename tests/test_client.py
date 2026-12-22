@@ -394,7 +394,7 @@ async def test_set_v2_no_answer(fake: FakeCharger, serve: Serve) -> None:
 @pytest.mark.parametrize(
     ("call", "message"),
     [
-        (lambda c: c.async_set_stop_mode(StopMode.KWH), "needs API v1"),
+        (lambda c: c.async_set_stop_mode(StopMode.KWH), "set a charge limit"),
         (lambda c: c.async_set_access_control(AccessControl.AUTOMATIC), "needs API v1"),
     ],
 )
@@ -423,6 +423,17 @@ async def test_v2_round_trip(fake: FakeCharger, serve: Serve) -> None:
     assert status.cable_lock_mode is CableLockMode.AUTOMATIC
     assert status.access_control is AccessControl.RFID_APP
     assert status.phase_mode is PhaseMode.ONE
+
+
+async def test_v2_stop_mode_manual(fake: FakeCharger, serve: Serve) -> None:
+    """API v2: manual stop mode removes the charge limit."""
+    async with GoeCharger(await serve(fake), api_version=ApiVersion.V2) as charger:
+        await charger.async_set_charge_limit(7.5)
+        assert (await charger.async_get_status()).stop_mode is StopMode.KWH
+        await charger.async_set_stop_mode(StopMode.MANUAL)
+        status = await charger.async_get_status()
+    assert status.stop_mode is StopMode.MANUAL
+    assert status.charge_limit is None
 
 
 async def test_v1_round_trip(fake: FakeCharger, serve: Serve) -> None:

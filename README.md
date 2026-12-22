@@ -76,7 +76,7 @@ advanced Internet settings: *Local HTTP API v2* (hardware v3 and newer) and/or
 | `async_set_current(A, persist=False)` | `amx` (with `persist`: `amp`) | `amp` |
 | `async_set_absolute_max_current(A)` | `ama` | `ama` |
 | `async_set_charge_limit(kWh or None)` | `dwo` in 0.1 kWh | `dwo` in Wh, `null` = off |
-| `async_set_stop_mode(StopMode)` | `stp` 0/2 | – |
+| `async_set_stop_mode(StopMode)` | `stp` 0/2 | `MANUAL`: `dwo` = `null`; `KWH`: set a charge limit instead |
 | `async_set_cable_lock_mode(CableLockMode)` | `ust` | `ust` |
 | `async_set_access_control(AccessControl)` | `ast` 0/1/2 | `acs` 0/1 |
 | `async_set_led_brightness(0-255)` | `lbr` | `lbr` |

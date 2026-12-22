@@ -322,9 +322,22 @@ class GoeCharger:
             await self.async_set_raw({"dwo": round(energy * 1000, 3) if energy else None})
 
     async def async_set_stop_mode(self, mode: StopMode) -> None:
-        """Set the automatic stop (``stp``, API v1 only)."""
-        await self._require(ApiVersion.V1, "Stop mode")
-        await self.async_set_raw({"stp": {StopMode.MANUAL: 0, StopMode.KWH: 2}[StopMode(mode)]})
+        """Set the automatic stop.
+
+        API v1: ``stp``. API v2 has no stop mode: the charger stops by kWh
+        when a charge limit is set. :attr:`StopMode.MANUAL` removes the
+        charge limit; for :attr:`StopMode.KWH` set a charge limit with
+        :meth:`async_set_charge_limit`.
+        """
+        mode = StopMode(mode)
+        if await self._version() is ApiVersion.V1:
+            await self.async_set_raw({"stp": {StopMode.MANUAL: 0, StopMode.KWH: 2}[mode]})
+        elif mode is StopMode.MANUAL:
+            await self.async_set_raw({"dwo": None})
+        else:
+            raise GoeChargerNotSupportedError(
+                "API v2 stops by kWh when a charge limit is set: set a charge limit"
+            )
 
     async def async_set_cable_lock_mode(self, mode: CableLockMode) -> None:
         """Set the cable lock (``ust``)."""
