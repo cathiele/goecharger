@@ -80,9 +80,9 @@ advanced Internet settings: *Local HTTP API v2* (hardware v3 and newer) and/or
 | `async_set_cable_lock_mode(CableLockMode)` | `ust` | `ust` |
 | `async_set_access_control(AccessControl)` | `ast` 0/1/2 | `acs` 0/1 |
 | `async_set_led_brightness(0-255)` | `lbr` | `lbr` |
-| `async_set_led_auto_off(bool)` | `lse` | – |
-| `async_set_led_colors(standby=, charging=, finished=)` | `cid`, `cch`, `cfi` | – |
-| `async_set_button_current(step, A)` | `al1` ... `al5` | – |
+| `async_set_led_auto_off(bool)` | `lse` 1/0 | `lse` true/false |
+| `async_set_led_colors(standby=, charging=, finished=)` | `cid`, `cch`, `cfi` (number) | `cid`, `cch`, `cfi` (`"#RRGGBB"`) |
+| `async_set_button_current(step, A)` | `al1` ... `al5` | `clp` (list, read and written) |
 | `async_set_phase_mode(PhaseMode)` | – | `psm` 0/1/2 |
 | `async_reboot()` | – | `rst` |
 
@@ -115,14 +115,14 @@ charger does not send it.
 | `allow_charging` | bool | `alw` | `alw` |
 | `force_state` | `ForceState` | – | `frc` |
 | `access_control` | `AccessControl` | `ast` | `acs` |
-| `stop_mode` | `StopMode` | `stp` | – |
+| `stop_mode` | `StopMode` | `stp` | derived: `kwh` when `dwo` is set |
 | `current` | A | `amp` | `amp` |
 | `absolute_max_current` | A | `ama` | `ama` |
 | `allowed_current` | A | – | `acu` |
 | `cable_max_current` | A | `cbl` | `cbl` |
 | `cable_lock_mode` | `CableLockMode` | `ust` | `ust` |
 | `adapter` | `Adapter` | `adi` | `adi` |
-| `phases` | `Phases` | `pha` (bits) | – |
+| `phases` | `Phases` | `pha` (bits) | `pha` (list of 6) |
 | `phase_mode` | `PhaseMode` | – | `psm` |
 | `temperatures`, `temperature` | °C | `tma`, `tmp` | `tma` |
 | `session_energy` | kWh | `dws` (10 Ws) | `wh` (Wh) |
@@ -134,9 +134,9 @@ charger does not send it.
 | `wifi_connected`, `wifi_ssid` | – | `wst`, `wss` | `wst`, `ccw.ssid` |
 | `wifi_enabled` | bool | `wen` | – |
 | `rssi` | dBm | – | `rssi` |
-| `led_brightness`, `led_auto_off` | – | `lbr`, `lse` | `lbr`, – |
-| `button_currents` | A | `al1` ... `al5` | – |
-| `timezone_offset`, `timezone_dst_offset` | h | `tof` - 100, `tds` | – |
+| `led_brightness`, `led_auto_off` | – | `lbr`, `lse` | `lbr`, `lse` |
+| `button_currents` | A | `al1` ... `al5` | `clp` |
+| `timezone_offset`, `timezone_dst_offset` | h | `tof` - 100, `tds` | `tof` (minutes), `tds` |
 | `reboot_counter`, `uptime_ms` | –, ms | `rbc`, `rbt` | `rbc`, `rbt` |
 | `model`, `variant`, `friendly_name` | –, kW, – | – | `typ`, `var`, `fna` |
 | `charging_reason` | – | – | `modelStatus` |
@@ -193,17 +193,22 @@ by byte) and that the same values are read. Intentional differences:
   only asks for the keys it uses.
 - The go-e app finds the charger with mDNS (multicast); app and charger must be in the same subnet.
 
-## Not verified yet
+## Checked with a real charger
 
-The API v2 part is built from go-e's documentation and tested against a
-simulated charger. Real answers of a charger with API v2 are needed to confirm:
+`tests/fixtures/*/v4_fw60.6_connected.json` were recorded at the same time
+from one charger (hardware v4, firmware 60.6) via API v1 and v2.
+`test_v1_and_v2_agree` checks that both give the same values. This confirmed:
 
-- `psm` (phase mode): not in the official key table, but used by the go-e app
-- the unit of the power factor in `nrg` (API v2)
-- `pha` (API v2) has no documented layout, so `phases` is `None` with API v2
-- `hsa` (`httpStaAuthentication`) is not documented; chargers with it enabled are not supported
+- units: `wh` in Wh = `dws` × 10 Ws, `eto` in Wh = 100 × v1 `eto`, `c0e` ... `c9e` in Wh
+- `pha` (API v2) is a list in the order of the v1 bits: L1-L3 after, then L1-L3 before the contactor
+- with `stp` off, API v1 keeps `dwo`, API v2 sends `dwo: null`
+- `tof` (API v2) is in minutes, LED colors are `"#RRGGBB"`, `clp` holds the button levels
+- `psm` exists (here `2`) although it is not in the official key table
 
-Please help with a recording (see below).
+Still to check with a recording **while charging**: the units of current and
+power in `nrg` with API v2 (documented as A and W) and the power factor.
+
+Not supported: `hsa` (`httpStaAuthentication`, not documented) and the go-eController.
 
 ## Development
 

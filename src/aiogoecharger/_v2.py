@@ -17,6 +17,7 @@ from ._convert import (
     get_str,
     round_or_none,
     to_float,
+    to_int,
 )
 from .const import (
     AccessControl,
@@ -27,8 +28,9 @@ from .const import (
     ChargerError,
     ForceState,
     PhaseMode,
+    StopMode,
 )
-from .models import ChargerStatus, Measurements
+from .models import ChargerStatus, Measurements, Phases
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -72,6 +74,8 @@ CABLE_LOCK: Final = {
 PHASE_MODE: Final = {0: PhaseMode.AUTO, 1: PhaseMode.ONE, 2: PhaseMode.THREE}
 
 CARD_COUNT: Final = 10
+PHA_LENGTH: Final = 6
+MINUTES_PER_HOUR: Final = 60
 WIFI_CONNECTED: Final = 3
 NRG_LENGTH: Final = 16
 
@@ -79,9 +83,9 @@ INFO_KEYS: Final = ("sse", "fwv", "typ", "var", "fna", "car")
 STATUS_KEYS: Final = (
     "sse", "fwv", "typ", "var", "fna", "oem",
     "car", "err", "alw", "frc", "modelStatus",
-    "amp", "ama", "acu", "cbl", "adi", "ust", "acs", "psm",
+    "amp", "ama", "acu", "cbl", "adi", "ust", "acs", "psm", "pha",
     "tma", "wh", "dwo", "eto", "trx", "nrg",
-    "wst", "ccw", "rssi", "lbr", "rbc", "rbt",
+    "wst", "ccw", "rssi", "lbr", "lse", "clp", "tof", "tds", "rbc", "rbt",
     "cards", *(f"c{index}e" for index in range(CARD_COUNT)),
 )  # fmt: skip
 
@@ -108,6 +112,31 @@ def is_charger(status: Mapping[str, Any]) -> bool:
 
 def _lookup[T](table: Mapping[int, T], value: int | None) -> T | None:
     return None if value is None else table.get(value)
+
+
+def _phases(status: Mapping[str, Any]) -> Phases | None:
+    # Same order as the bits of v1 "pha": L1-L3 after, then L1-L3 before the
+    # contactor (checked: v1 pha 56 = v2 [false, false, false, true, true, true])
+    pha = get_list(status, "pha")
+    if len(pha) != PHA_LENGTH or not all(isinstance(value, bool) for value in pha):
+        return None
+    return Phases(pre_contactor=(pha[3], pha[4], pha[5]), post_contactor=(pha[0], pha[1], pha[2]))
+
+
+def _timezone_offset(status: Mapping[str, Any]) -> float | None:
+    # API v2: minutes (v1: hours + 100)
+    minutes = get_float(status, "tof")
+    if minutes is None:
+        return None
+    hours = minutes / MINUTES_PER_HOUR
+    return int(hours) if hours.is_integer() else round(hours, 2)
+
+
+def _stop_mode(status: Mapping[str, Any]) -> StopMode | None:
+    # API v2 has no "stp": the energy limit is off when "dwo" is null
+    if "dwo" not in status:
+        return None
+    return StopMode.MANUAL if status["dwo"] is None else StopMode.KWH
 
 
 def _measurements(status: Mapping[str, Any]) -> Measurements | None:
@@ -180,12 +209,14 @@ def parse_status(status: Mapping[str, Any]) -> ChargerStatus:
         access_control=_lookup(ACCESS, get_int(status, "acs")),
         allow_charging=get_bool(status, "alw"),
         force_state=_lookup(FORCE_STATE, get_int(status, "frc")),
+        stop_mode=_stop_mode(status),
         current=get_int(status, "amp"),
         absolute_max_current=get_int(status, "ama"),
         allowed_current=get_float(status, "acu"),
         cable_max_current=get_int(status, "cbl"),
         cable_lock_mode=_lookup(CABLE_LOCK, get_int(status, "ust")),
         adapter=_adapter(status),
+        phases=_phases(status),
         phase_mode=_lookup(PHASE_MODE, get_int(status, "psm")),
         temperatures=temperatures,
         temperature=temperature,
@@ -199,6 +230,14 @@ def parse_status(status: Mapping[str, Any]) -> ChargerStatus:
         wifi_ssid=wifi_ssid,
         rssi=get_int(status, "rssi"),
         led_brightness=get_int(status, "lbr"),
+        led_auto_off=get_bool(status, "lse"),
+        button_currents=tuple(
+            value
+            for value in (to_int(item) for item in get_list(status, "clp"))
+            if value is not None
+        ),
+        timezone_offset=_timezone_offset(status),
+        timezone_dst_offset=get_int(status, "tds"),
         reboot_counter=get_int(status, "rbc"),
         uptime_ms=get_int(status, "rbt"),
         model=get_str(status, "typ"),

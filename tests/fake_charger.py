@@ -35,7 +35,25 @@ V1_WRITABLE = frozenset(
 )  # fmt: skip
 
 V2_WRITABLE = frozenset(
-    {"frc", "amp", "ama", "acs", "ust", "dwo", "lbr", "fna", "psm", "rst", "lmo", "trx"}
+    {
+        "frc",
+        "amp",
+        "ama",
+        "acs",
+        "ust",
+        "dwo",
+        "lbr",
+        "fna",
+        "psm",
+        "rst",
+        "lmo",
+        "trx",
+        "lse",
+        "cid",
+        "cch",
+        "cfi",
+        "clp",
+    }
 )
 
 

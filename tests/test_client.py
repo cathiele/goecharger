@@ -308,6 +308,13 @@ V2_SETTERS = [
     (lambda c: c.async_set_access_control(AccessControl.OPEN), "acs=0", {"acs": 0}),
     (lambda c: c.async_set_access_control(AccessControl.RFID_APP), "acs=1", {"acs": 1}),
     (lambda c: c.async_set_led_brightness(10), "lbr=10", {"lbr": 10}),
+    (lambda c: c.async_set_led_auto_off(True), "lse=true", {"lse": True}),
+    (lambda c: c.async_set_led_auto_off(False), "lse=false", {"lse": False}),
+    (
+        lambda c: c.async_set_led_colors(standby=0x0000FF, charging=0x00FFFF, finished=0x00FF00),
+        "cid=%22%230000FF%22&cch=%22%2300FFFF%22&cfi=%22%2300FF00%22",
+        {"cid": "#0000FF", "cch": "#00FFFF", "cfi": "#00FF00"},
+    ),
     (lambda c: c.async_set_phase_mode(PhaseMode.AUTO), "psm=0", {"psm": 0}),
     (lambda c: c.async_set_phase_mode(PhaseMode.ONE), "psm=1", {"psm": 1}),
     (lambda c: c.async_set_phase_mode(PhaseMode.THREE), "psm=2", {"psm": 2}),
@@ -342,6 +349,28 @@ async def test_set_v2_name_with_quotes(fake: FakeCharger, serve: Serve) -> None:
         assert (await charger.async_get_status()).friendly_name == 'my "charger"'
 
 
+async def test_led_colors_empty(fake: FakeCharger, serve: Serve) -> None:
+    async with GoeCharger(await serve(fake), api_version=ApiVersion.V2) as charger:
+        await charger.async_set_led_colors()
+    assert fake.requests == []
+
+
+async def test_button_current_v2(serve: Serve) -> None:
+    """API v2 keeps all levels in "clp": read the list, change one level, write it."""
+    fake = FakeCharger(v2_status=load_fixture("v2/v4_fw60.6_connected.json"))
+    async with GoeCharger(await serve(fake), api_version=ApiVersion.V2) as charger:
+        await charger.async_set_button_current(3, 0)
+        status = await charger.async_get_status()
+    assert fake.requests[:2] == ["/api/status", "/api/set?clp=%5B6%2C10%2C0%2C14%2C16%5D"]
+    assert status.button_currents == (6, 10, 0, 14, 16)
+
+
+async def test_button_current_v2_missing(fake: FakeCharger, serve: Serve) -> None:
+    async with GoeCharger(await serve(fake), api_version=ApiVersion.V2) as charger:
+        with pytest.raises(GoeChargerNotSupportedError, match="clp"):
+            await charger.async_set_button_current(1, 10)
+
+
 async def test_reboot_v2(fake: FakeCharger, serve: Serve) -> None:
     async with GoeCharger(await serve(fake), api_version=ApiVersion.V2) as charger:
         await charger.async_reboot()
@@ -366,9 +395,6 @@ async def test_set_v2_no_answer(fake: FakeCharger, serve: Serve) -> None:
     ("call", "message"),
     [
         (lambda c: c.async_set_stop_mode(StopMode.KWH), "needs API v1"),
-        (lambda c: c.async_set_led_auto_off(True), "needs API v1"),
-        (lambda c: c.async_set_led_colors(standby=1), "needs API v1"),
-        (lambda c: c.async_set_button_current(1, 10), "needs API v1"),
         (lambda c: c.async_set_access_control(AccessControl.AUTOMATIC), "needs API v1"),
     ],
 )

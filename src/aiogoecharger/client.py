@@ -353,9 +353,11 @@ class GoeCharger:
         await self.async_set_raw({"lbr": int(brightness)})
 
     async def async_set_led_auto_off(self, auto_off: bool) -> None:  # noqa: FBT001
-        """Turn the LED off 10 s after the last change (``lse``, API v1 only)."""
-        await self._require(ApiVersion.V1, "LED auto off")
-        await self.async_set_raw({"lse": 1 if auto_off else 0})
+        """Turn the LED off 10 s after the last change (``lse``)."""
+        if await self._version() is ApiVersion.V1:
+            await self.async_set_raw({"lse": 1 if auto_off else 0})
+        else:
+            await self.async_set_raw({"lse": bool(auto_off)})
 
     async def async_set_led_colors(
         self,
@@ -364,28 +366,43 @@ class GoeCharger:
         charging: int | None = None,
         finished: int | None = None,
     ) -> None:
-        """Set LED colors as ``0xRRGGBB`` (``cid``, ``cch``, ``cfi``, API v1 only)."""
-        await self._require(ApiVersion.V1, "LED colors")
-        values = {}
+        """Set LED colors as ``0xRRGGBB`` (``cid``, ``cch``, ``cfi``).
+
+        API v1 takes the color as number, API v2 as text ``"#RRGGBB"``.
+        """
+        colors = {}
         for key, color in (("cid", standby), ("cch", charging), ("cfi", finished)):
             if color is None:
                 continue
             if not 0 <= color <= MAX_COLOR:
                 raise ValueError("color must be between 0x000000 and 0xFFFFFF")
-            values[key] = int(color)
-        await self.async_set_raw(values)
+            colors[key] = int(color)
+        if not colors:
+            return
+        if await self._version() is ApiVersion.V1:
+            await self.async_set_raw(colors)
+        else:
+            await self.async_set_raw({key: f"#{color:06X}" for key, color in colors.items()})
 
     async def async_set_button_current(self, step: int, current: int) -> None:
-        """Set a current level of the button in A (``al1`` ... ``al5``, API v1 only).
+        """Set a current level of the button in A (v1 ``al1`` ... ``al5``, v2 ``clp``).
 
-        ``0`` skips the level.
+        ``0`` skips the level. API v2 stores all levels in one list, so the
+        current list is read first.
         """
         if not 1 <= step <= BUTTON_STEPS:
             raise ValueError(f"step must be between 1 and {BUTTON_STEPS}")
         if current != 0:
             _check_current(current)
-        await self._require(ApiVersion.V1, "Button currents")
-        await self.async_set_raw({f"al{step}": current})
+        if await self._version() is ApiVersion.V1:
+            await self.async_set_raw({f"al{step}": current})
+            return
+        levels = (await self.async_get_raw_status(["clp"])).get("clp")
+        if not isinstance(levels, list) or len(levels) != BUTTON_STEPS:
+            raise GoeChargerNotSupportedError("The charger sends no button currents (clp)")
+        levels = list(levels)
+        levels[step - 1] = current
+        await self.async_set_raw({"clp": levels})
 
     async def async_set_phase_mode(self, mode: PhaseMode) -> None:
         """Set the phase switch mode (``psm``, API v2 only)."""

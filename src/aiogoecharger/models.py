@@ -74,7 +74,7 @@ class ChargerStatus:
     force_state: ForceState | None = None
     """API v2 only."""
     stop_mode: StopMode | None = None
-    """API v1 only."""
+    """API v1: ``stp``. API v2: derived, :attr:`StopMode.KWH` when ``dwo`` is set."""
     current: int | None = None
     """Charging current setting in A (``amp``)."""
     absolute_max_current: int | None = None
@@ -86,6 +86,7 @@ class ChargerStatus:
     cable_lock_mode: CableLockMode | None = None
     adapter: Adapter | None = None
     phases: Phases | None = None
+    """Phases with voltage (v1 ``pha`` bits, v2 ``pha`` array)."""
     phase_mode: PhaseMode | None = None
     """API v2 only."""
     temperatures: tuple[float, ...] = ()
@@ -114,13 +115,13 @@ class ChargerStatus:
     """Wi-Fi signal in dBm (API v2 only)."""
     led_brightness: int | None = None
     led_auto_off: bool | None = None
-    """LED turns off after 10 s (API v1 only)."""
+    """LED turns off after 10 s (``lse``)."""
     button_currents: tuple[int, ...] = ()
-    """Current levels of the button in A, 0 = skipped (v1 ``al1`` ... ``al5``)."""
-    timezone_offset: int | None = None
-    """Time zone offset in hours (v1 ``tof`` - 100)."""
+    """Current levels of the button in A, 0 = skipped (v1 ``al1`` ... ``al5``, v2 ``clp``)."""
+    timezone_offset: float | None = None
+    """Time zone offset in hours (v1 ``tof`` - 100, v2 ``tof`` in minutes)."""
     timezone_dst_offset: int | None = None
-    """Daylight saving offset in hours (v1 ``tds``)."""
+    """Daylight saving offset in hours (``tds``)."""
     reboot_counter: int | None = None
     uptime_ms: int | None = None
     """Time since the last start in ms (``rbt``)."""

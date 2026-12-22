@@ -192,10 +192,10 @@ def test_v2_charging() -> None:
     assert status.rssi == -61
     assert status.led_brightness == 255
     assert status.reboot_counter == 64
+    assert status.stop_mode is StopMode.MANUAL  # dwo null
+    assert status.phases == Phases((True, True, True), (True, True, True))
     # Not available with API v2
-    assert status.stop_mode is None
     assert status.wifi_enabled is None
-    assert status.phases is None
     assert status.raw == raw
 
 
@@ -206,6 +206,7 @@ def test_v2_idle() -> None:
     assert status.force_state is ForceState.OFF
     assert status.allowed_current is None
     assert status.charge_limit == 5.0
+    assert status.stop_mode is StopMode.KWH
     assert status.phase_mode is PhaseMode.THREE
     assert status.variant == 11
 
@@ -257,6 +258,73 @@ def test_v2_values() -> None:
     assert status.unlocked_by_card == 3
 
 
+def test_v2_real_charger() -> None:
+    """Values of a real charger (hardware v4, firmware 60.6) via API v2."""
+    raw = load_fixture("v2/v4_fw60.6_connected.json")
+    status = parse_v2(raw)
+    assert status.model == "go-eCharger_V4"
+    assert status.variant == 11
+    assert status.car_state is CarState.COMPLETE
+    assert status.force_state is ForceState.OFF
+    assert status.charging_reason == 4  # NotChargingBecauseForceStateOff
+    assert status.allow_charging is False
+    assert status.allowed_current is None
+    assert status.absolute_max_current == 16
+    assert status.phase_mode is PhaseMode.THREE
+    assert status.phases == Phases((True, True, True), (False, False, False))
+    assert status.temperatures == (21.0, 15.5)
+    assert status.temperature == 18.25
+    assert status.session_energy == 0.1386
+    assert status.energy_total == 7517.263
+    assert status.charge_limit is None
+    assert status.stop_mode is StopMode.MANUAL
+    assert status.energy_by_card == (1454.569, 0.0, 0.0, 35.032, 72.918, 0.0, 0.0, 0.0, 0.0, 0.0)
+    assert status.button_currents == (6, 10, 12, 14, 16)
+    assert status.led_brightness == 120
+    assert status.led_auto_off is True
+    assert status.timezone_offset == 1
+    assert status.timezone_dst_offset == 1
+    assert status.wifi_connected is True
+    assert status.wifi_ssid is None  # redacted in the fixture
+    assert status.rssi == -47
+
+
+def test_v1_and_v2_agree() -> None:
+    """The same charger at the same time: API v1 and v2 give the same values.
+
+    Only differences: resolution (v1: 0.1 kWh), v2 only fields, and the
+    charge limit (v1 keeps "dwo" while "stp" is off, v2 sets "dwo" to null).
+    """
+    v1 = parse_v1(load_fixture("v1/v4_fw60.6_connected.json"))
+    v2 = parse_v2(load_fixture("v2/v4_fw60.6_connected.json"))
+    for name in (
+        "serial_number", "firmware", "car_state", "error", "error_code", "access_control",
+        "allow_charging", "stop_mode", "current", "absolute_max_current", "cable_max_current",
+        "cable_lock_mode", "adapter", "phases", "measurements", "wifi_connected",
+        "led_brightness", "led_auto_off", "button_currents", "timezone_offset",
+        "timezone_dst_offset", "reboot_counter",
+    ):  # fmt: skip
+        assert getattr(v1, name) == getattr(v2, name), name
+    assert v1.session_energy == pytest.approx(v2.session_energy, abs=1e-4)
+    assert v1.energy_total == pytest.approx(v2.energy_total, abs=0.1)
+    for card_v1, card_v2 in zip(v1.energy_by_card, v2.energy_by_card, strict=True):
+        assert card_v1 == pytest.approx(card_v2, abs=0.1)
+    assert v1.uptime_ms == pytest.approx(v2.uptime_ms, abs=1000)
+    assert (v1.charge_limit, v2.charge_limit) == (18.0, None)
+
+
+@pytest.mark.parametrize(
+    ("pha", "expected"),
+    [([True] * 5, None), ([1, 1, 1, 1, 1, 1], None), (None, None)],
+)
+def test_v2_pha_invalid(pha: Any, expected: Phases | None) -> None:
+    assert parse_v2({"pha": pha}).phases is expected
+
+
+def test_v2_timezone_half_hour() -> None:
+    assert parse_v2({"tof": 330}).timezone_offset == 5.5
+
+
 def test_v2_empty() -> None:
     status = parse_v2({})
     assert status.measurements is None
@@ -264,6 +332,9 @@ def test_v2_empty() -> None:
     assert status.energy_by_card == ()
     assert status.adapter is None
     assert status.wifi_connected is None
+    assert status.stop_mode is None
+    assert status.timezone_offset is None
+    assert status.button_currents == ()
 
 
 def test_v2_old_cards() -> None:

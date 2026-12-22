@@ -45,6 +45,17 @@ PERSONAL_TEXT = re.compile(
 )  # IP, MAC, URL, e-mail
 
 
+def _replace_serial(value: Any, serial: str) -> Any:
+    """Replace the serial number wherever it appears (e.g. MQTT topic ``mtp``)."""
+    if isinstance(value, str):
+        return value.replace(serial, SERIAL)
+    if isinstance(value, list):
+        return [_replace_serial(item, serial) for item in value]
+    if isinstance(value, dict):
+        return {key: _replace_serial(item, serial) for key, item in value.items()}
+    return value
+
+
 def anonymize(status: dict[str, Any]) -> dict[str, Any]:
     """Return the status without personal data."""
     result: dict[str, Any] = {}
@@ -57,6 +68,9 @@ def anonymize(status: dict[str, Any]) -> dict[str, Any]:
             result[key] = REDACTED
         else:
             result[key] = value
+    serial = str(status.get("sse") or "")
+    if len(serial) >= 4:  # noqa: PLR2004
+        result = _replace_serial(result, serial)
     return result
 
 
