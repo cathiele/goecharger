@@ -14,6 +14,7 @@ from ._convert import (
     get_int,
     get_list,
     get_str,
+    get_temperatures,
     round_or_none,
     to_float,
 )
@@ -102,14 +103,10 @@ def _measurements(status: Mapping[str, Any]) -> Measurements | None:
     )
 
 
-def _temperatures(status: Mapping[str, Any]) -> tuple[tuple[float, ...], float | None]:
-    temperatures = tuple(
-        value for value in (to_float(item) for item in get_list(status, "tma")) if value is not None
-    )
+def _temperatures(status: Mapping[str, Any]) -> tuple[tuple[float | None, ...], float | None]:
     # "tma" replaces "tmp" since hardware v3
-    if temperatures:
-        return temperatures, round(sum(temperatures) / len(temperatures), 2)
-    return temperatures, get_float(status, "tmp")
+    temperatures, mean = get_temperatures(status)
+    return temperatures, get_float(status, "tmp") if mean is None else mean
 
 
 def _wifi_connected(status: Mapping[str, Any]) -> bool | None:

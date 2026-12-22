@@ -76,6 +76,16 @@ def get_list(status: Mapping[str, Any], key: str) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+def get_temperatures(status: Mapping[str, Any]) -> tuple[tuple[float | None, ...], float | None]:
+    """Return the sensors of ``tma`` (``None`` where a sensor sends ``null``) and their mean.
+
+    The position is kept, so that index 1 is always the second sensor.
+    """
+    temperatures = tuple(to_float(item) for item in get_list(status, "tma"))
+    values = [value for value in temperatures if value is not None]
+    return temperatures, (round(sum(values) / len(values), 2) if values else None)
+
+
 def round_or_none(value: float | None, digits: int) -> float | None:
     """Round a value that may be ``None``."""
     return None if value is None else round(value, digits)

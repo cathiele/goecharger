@@ -89,8 +89,8 @@ class ChargerStatus:
     """Phases with voltage (v1 ``pha`` bits, v2 ``pha`` array)."""
     phase_mode: PhaseMode | None = None
     """API v2 only."""
-    temperatures: tuple[float, ...] = ()
-    """Single temperature sensors in °C (``tma``)."""
+    temperatures: tuple[float | None, ...] = ()
+    """Single temperature sensors in °C (``tma``); ``None`` for a sensor that sends ``null``."""
     temperature: float | None = None
     """Temperature in °C: the mean of ``temperatures`` or, without them, ``tmp``."""
     session_energy: float | None = None

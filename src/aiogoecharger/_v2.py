@@ -15,6 +15,7 @@ from ._convert import (
     get_int,
     get_list,
     get_str,
+    get_temperatures,
     round_or_none,
     to_float,
     to_int,
@@ -172,15 +173,6 @@ def _card_energy(status: Mapping[str, Any]) -> tuple[float | None, ...]:
     return tuple(None if wh is None else round(wh / 1000, 3) for wh in energies)
 
 
-def _temperatures(status: Mapping[str, Any]) -> tuple[tuple[float, ...], float | None]:
-    temperatures = tuple(
-        value for value in (to_float(item) for item in get_list(status, "tma")) if value is not None
-    )
-    if not temperatures:
-        return (), None
-    return temperatures, round(sum(temperatures) / len(temperatures), 2)
-
-
 def _wifi(status: Mapping[str, Any]) -> tuple[bool | None, str | None]:
     wst = get_int(status, "wst")
     ccw = status.get("ccw")
@@ -198,7 +190,7 @@ def _adapter(status: Mapping[str, Any]) -> Adapter | None:
 def parse_status(status: Mapping[str, Any]) -> ChargerStatus:
     """Convert a status of API v2 to :class:`ChargerStatus`."""
     error_code = get_int(status, "err")
-    temperatures, temperature = _temperatures(status)
+    temperatures, temperature = get_temperatures(status)
     wifi_connected, wifi_ssid = _wifi(status)
     return ChargerStatus(
         api_version=ApiVersion.V2,

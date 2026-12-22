@@ -95,6 +95,17 @@ def test_v1_documentation_sample() -> None:
     assert status.session_energy == 3.12469
 
 
+@pytest.mark.parametrize("parse", [parse_v1, parse_v2])
+def test_temperature_sensor_null(parse: Any) -> None:
+    """A sensor can send null (cathiele/homeassistant-goecharger#60): keep the position."""
+    status = parse({"tma": [30.5, None, 31.0, None]})
+    assert status.temperatures == (30.5, None, 31.0, None)
+    assert status.temperature == 30.75
+    status = parse({"tma": [None, None]})
+    assert status.temperatures == (None, None)
+    assert status.temperature is None
+
+
 def test_v1_only_tmp() -> None:
     assert parse_v1({"tmp": "32"}).temperature == 32.0
 

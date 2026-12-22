@@ -49,7 +49,7 @@ def to_legacy(status: ChargerStatus) -> dict[str, Any]:
     """Return the status as ``goecharger`` 0.0.16 returned it."""
     phases = status.phases
     m = status.measurements
-    temps = list(status.temperatures[:4]) + [0.0] * (4 - len(status.temperatures[:4]))
+    temps = [t or 0.0 for t in status.temperatures[:4]] + [0.0] * (4 - len(status.temperatures[:4]))
     if status.temperatures:
         charger_temp: float = round(int(sum(temps) / 4), 2)
     else:
