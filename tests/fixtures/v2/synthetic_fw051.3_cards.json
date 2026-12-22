@@ -1,0 +1,89 @@
+{
+  "_meta": {
+    "hardware": "v3",
+    "firmware": "051.3",
+    "source": "synthetic: built from the key table of API v2 (apikeys-en.md) with the values of the v1 fixture v3_fw60.6_charging_amx10.json; replace with a real dump of GET /api/status",
+    "label": "old firmware: cards array, no filter list, no psm"
+  },
+  "status": {
+    "sse": "000000",
+    "fwv": "051.3",
+    "typ": "go-eCharger",
+    "var": 22,
+    "oem": "go-e",
+    "fna": "go-eCharger",
+    "car": 2,
+    "err": 0,
+    "alw": true,
+    "frc": 0,
+    "modelStatus": 15,
+    "amp": 10,
+    "ama": 32,
+    "acu": 10,
+    "cbl": 20,
+    "adi": false,
+    "ust": 0,
+    "acs": 0,
+    "tma": [
+      28.5,
+      31.25
+    ],
+    "wh": 4003.6,
+    "dwo": null,
+    "eto": 7517100,
+    "trx": null,
+    "nrg": [
+      234.05,
+      232.19,
+      232.81,
+      3.41,
+      9.6,
+      9.6,
+      9.7,
+      2200,
+      2200,
+      2200,
+      0,
+      6710,
+      98.87,
+      98.94,
+      98.9,
+      100
+    ],
+    "wst": 3,
+    "ccw": {
+      "ssid": "Home",
+      "bssid": "00:00:00:00:00:00"
+    },
+    "rssi": -61,
+    "lbr": 255,
+    "rbc": 64,
+    "rbt": 7529680182,
+    "hai": true,
+    "hla": true,
+    "hsa": false,
+    "lmo": 3,
+    "pnp": 3,
+    "fsp": false,
+    "pha": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "cards": [
+      {
+        "name": "User 1",
+        "energy": 12345,
+        "cardId": true
+      },
+      {
+        "name": "User 2",
+        "energy": 0,
+        "cardId": false
+      }
+    ]
+  }
+}
