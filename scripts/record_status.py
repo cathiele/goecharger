@@ -1,31 +1,33 @@
-"""Record the status of a charger as test fixture, without personal data.
+"""Record the status of a go-eCharger as test fixture, without personal data.
 
-Usage:
+Needs only Python 3.8 or newer, no other packages. Usage:
 
-    python scripts/record_status.py 192.168.1.50 --label charging
+    python3 record_status.py 192.168.1.50 --label charging
 
-Writes ``tests/fixtures/v1/<...>.json`` (API v1, ``/status``) and, if the
-charger has API v2 enabled, ``tests/fixtures/v2/<...>.json`` (full
-``/api/status``). Serial number, Wi-Fi names, keys, card IDs, IP and MAC
-addresses are replaced. Check the files before you share them.
+Reads ``GET /status`` (API v1) and ``GET /api/status`` (API v2) and writes
+one JSON file per API that answers to ``--out`` (default: ``tests/fixtures``
+when run in the repository, otherwise ``./goe-fixtures``). Serial number,
+Wi-Fi names, keys, card names and IDs, URLs, IP and MAC addresses are
+replaced. Check the files before you share them.
 """
 
 from __future__ import annotations
 
 import argparse
-import asyncio
 import datetime as dt
 import json
 import re
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
-from aiogoecharger import ApiVersion, GoeCharger, GoeChargerError
-
-FIXTURES = Path(__file__).parent.parent / "tests" / "fixtures"
+REPO_FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 REDACTED = "**REDACTED**"
+SERIAL = "000000"
+TIMEOUT = 10
 
-# Keys that are replaced in both API versions
+# Keys with personal data (API v1 and v2)
 SECRET_KEYS = {
     # API v1
     "sse", "wss", "wke", "wak", "mcs", "mcu", "mck", "tme",
@@ -38,7 +40,9 @@ SECRET_KEYS = {
     *(f"c{i}n" for i in range(10)),
     *(f"c{i}i" for i in range(10)),
 }  # fmt: skip
-SERIAL = "000000"
+PERSONAL_TEXT = re.compile(
+    r"\d+\.\d+\.\d+\.\d+|([0-9a-f]{2}:){5}|://|@", re.IGNORECASE
+)  # IP, MAC, URL, e-mail
 
 
 def anonymize(status: dict[str, Any]) -> dict[str, Any]:
@@ -49,48 +53,53 @@ def anonymize(status: dict[str, Any]) -> dict[str, Any]:
             result[key] = SERIAL
         elif key in SECRET_KEYS:
             result[key] = None if value is None else REDACTED
-        elif isinstance(value, str) and re.search(
-            r"\d+\.\d+\.\d+\.\d+|([0-9a-f]{2}:){5}", value, re.IGNORECASE
-        ):
+        elif isinstance(value, str) and PERSONAL_TEXT.search(value):
             result[key] = REDACTED
         else:
             result[key] = value
     return result
 
 
-def write(api: str, status: dict[str, Any], *, hardware: str, label: str, source: str) -> Path:
+def fetch(url: str) -> dict[str, Any]:
+    """Return the JSON object at the URL."""
+    with urllib.request.urlopen(url, timeout=TIMEOUT) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    if not isinstance(data, dict):
+        raise TypeError("not a JSON object")
+    return data
+
+
+def write(out: Path, api: str, status: dict[str, Any], *, hardware: str, label: str) -> Path:
     """Write one fixture file and return its path."""
     firmware = str(status.get("fwv", "unknown"))
     name = re.sub(r"[^a-z0-9.]+", "_", f"{hardware}_fw{firmware}_{label}".lower()).strip("_")
-    path = FIXTURES / api / f"{name}.json"
+    path = out / api / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
+    source = "GET /status (API v1)" if api == "v1" else "GET /api/status (API v2)"
     meta = {
         "hardware": hardware,
         "firmware": firmware,
         "label": label,
-        "recorded": dt.datetime.now(dt.UTC).date().isoformat(),
+        "recorded": dt.datetime.now(dt.timezone.utc).date().isoformat(),  # noqa: UP017
         "source": f"{source}, anonymized by record_status.py",
     }
     path.write_text(json.dumps({"_meta": meta, "status": anonymize(status)}, indent=2) + "\n")
     return path
 
 
-async def record(host: str, label: str, hardware: str) -> None:
-    """Record API v1 and v2 of one charger."""
-    async with GoeCharger(host, api_version=ApiVersion.V1) as v1:
+def record(host: str, *, label: str, hardware: str, out: Path) -> int:
+    """Record API v1 and v2 of one charger; return the number of files written."""
+    base = host if "://" in host else f"http://{host}"
+    written = 0
+    for api, path in (("v1", "/status"), ("v2", "/api/status")):
         try:
-            status = await v1.async_get_raw_status()
-            source = "GET /status (API v1)"
-            print("API v1:", write("v1", status, hardware=hardware, label=label, source=source))
-        except GoeChargerError as err:
-            print("API v1 not available:", err)
-    async with GoeCharger(host, api_version=ApiVersion.V2) as v2:
-        try:
-            status = await v2.async_get_raw_status()
-            source = "GET /api/status (API v2)"
-            print("API v2:", write("v2", status, hardware=hardware, label=label, source=source))
-        except GoeChargerError as err:
-            print("API v2 not available:", err)
+            status = fetch(base.rstrip("/") + path)
+        except (OSError, ValueError, TypeError) as err:
+            print(f"API {api}: not available ({err})")
+            continue
+        print(f"API {api}:", write(out, api, status, hardware=hardware, label=label))
+        written += 1
+    return written
 
 
 def main() -> None:
@@ -98,11 +107,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("host", help="IP address or host name of the charger")
     parser.add_argument("--label", default="idle", help="state, e.g. idle, connected, charging")
-    parser.add_argument(
-        "--hardware", default="v3", help="hardware version, e.g. v2, v3, v4, gemini"
-    )
+    parser.add_argument("--hardware", default="v3", help="hardware, e.g. v2, v3, v4, gemini")
+    parser.add_argument("--out", type=Path, help="folder for the files")
     args = parser.parse_args()
-    asyncio.run(record(args.host, args.label, args.hardware))
+    out = args.out or (REPO_FIXTURES if REPO_FIXTURES.is_dir() else Path("goe-fixtures"))
+    if not record(args.host, label=args.label, hardware=args.hardware, out=out):
+        raise SystemExit("No API answered. Is the local HTTP API enabled in the go-e app?")
 
 
 if __name__ == "__main__":

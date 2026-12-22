@@ -220,13 +220,17 @@ described in the API documentation and records every request.
 
 ### Recording a charger
 
+The script needs only Python 3.8 or newer and no packages, so it also runs on
+a Raspberry Pi without installing this library:
+
 ```bash
-python scripts/record_status.py 192.168.1.50 --label charging --hardware v3
+curl -O https://raw.githubusercontent.com/vistalba/aiogoecharger/main/scripts/record_status.py
+python3 record_status.py 192.168.1.50 --label charging --hardware v3
 ```
 
-writes the status of API v1 and v2 to `tests/fixtures/`, without serial
-number, Wi-Fi names, keys, card IDs, IP and MAC addresses. Check the files
-and open a pull request.
+It writes the status of API v1 and v2 (`./goe-fixtures/`, in the repository
+`tests/fixtures/`), without serial number, Wi-Fi names, keys, card names and
+IDs, URLs, IP and MAC addresses. Check the files and open a pull request.
 
 ## Releasing
 
