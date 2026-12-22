@@ -119,6 +119,29 @@ class PhaseMode(StrEnum):
     THREE = "three"
 
 
+class LogicMode(StrEnum):
+    """Charging mode set in the app (v2 ``lmo``)."""
+
+    DEFAULT = "default"
+    """Charge at once."""
+    ECO = "eco"
+    """Charge when the electricity price is low or with PV surplus."""
+    NEXT_TRIP = "next_trip"
+    """Charge the energy needed for the next trip in time."""
+
+
+class CableUnlockStatus(StrEnum):
+    """State of the cable lock (v2 ``cus``)."""
+
+    UNKNOWN = "unknown"
+    UNLOCKED = "unlocked"
+    UNLOCK_FAILED = "unlock_failed"
+    LOCKED = "locked"
+    LOCK_FAILED = "lock_failed"
+    UNLOCKED_POWER_OUTAGE = "unlocked_power_outage"
+    """Unlocked because of a power outage."""
+
+
 MIN_CURRENT = 6
 """Smallest charging current in A."""
 MAX_CURRENT = 32

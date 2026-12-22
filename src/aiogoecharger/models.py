@@ -17,9 +17,11 @@ if TYPE_CHECKING:
         Adapter,
         ApiVersion,
         CableLockMode,
+        CableUnlockStatus,
         CarState,
         ChargerError,
         ForceState,
+        LogicMode,
         PhaseMode,
         StopMode,
     )
@@ -133,6 +135,30 @@ class ChargerStatus:
     """Name set in the app (v2 ``fna``)."""
     charging_reason: int | None = None
     """Reason why the car charges or not (v2 ``modelStatus``)."""
+    logic_mode: LogicMode | None = None
+    """Charging mode: default, eco or next trip (v2 ``lmo``)."""
+    eco_max_price: float | None = None
+    """Eco mode: charge below this price in ct/kWh (v2 ``awp``)."""
+    use_pv_surplus: bool | None = None
+    """Eco mode: charge with PV surplus (v2 ``fup``)."""
+    pv_starting_power: float | None = None
+    """PV surplus in W from which charging starts (v2 ``fst``)."""
+    charging_duration: float | None = None
+    """Duration of the current or last charging in s (v2 ``cdi``)."""
+    power_average: float | None = None
+    """Power averaged over 30 s in W (v2 ``tpa``)."""
+    grid_frequency: float | None = None
+    """Frequency of the grid in Hz (v2 ``fhz``, ``None`` if unknown)."""
+    session_energy_solar: float | None = None
+    """Energy from PV since the car was connected in kWh (v2 ``whs``)."""
+    session_energy_grid: float | None = None
+    """Energy from the grid since the car was connected in kWh (v2 ``whg``)."""
+    session_energy_battery: float | None = None
+    """Energy from the battery since the car was connected in kWh (v2 ``whb``)."""
+    session_energy_other: float | None = None
+    """Energy of unknown source since the car was connected in kWh (v2 ``who``)."""
+    cable_unlock_status: CableUnlockStatus | None = None
+    """State of the cable lock (v2 ``cus``)."""
     raw: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
     """Status as sent by the charger."""
 

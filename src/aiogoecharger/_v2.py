@@ -25,9 +25,11 @@ from .const import (
     Adapter,
     ApiVersion,
     CableLockMode,
+    CableUnlockStatus,
     CarState,
     ChargerError,
     ForceState,
+    LogicMode,
     PhaseMode,
     StopMode,
 )
@@ -74,6 +76,19 @@ CABLE_LOCK: Final = {
 # and used by the go-e app: 0 = auto, 1 = one phase, 2 = three phases
 # (checked: 1 while charging on one phase, see tests/fixtures/v2).
 PHASE_MODE: Final = {0: PhaseMode.AUTO, 1: PhaseMode.ONE, 2: PhaseMode.THREE}
+LOGIC_MODE: Final = {3: LogicMode.DEFAULT, 4: LogicMode.ECO, 5: LogicMode.NEXT_TRIP}
+CABLE_UNLOCK: Final = {
+    0: CableUnlockStatus.UNKNOWN,
+    1: CableUnlockStatus.UNLOCKED,
+    2: CableUnlockStatus.UNLOCK_FAILED,
+    3: CableUnlockStatus.LOCKED,
+    4: CableUnlockStatus.LOCK_FAILED,
+    5: CableUnlockStatus.UNLOCKED_POWER_OUTAGE,
+}
+CDI_COUNTING: Final = 0
+"""``cdi`` type: charging, ``value`` is ``rbt`` at the start."""
+CDI_DURATION: Final = 1
+"""``cdi`` type: not charging, ``value`` is the duration in ms."""
 
 CARD_COUNT: Final = 10
 PHA_LENGTH: Final = 6
@@ -89,6 +104,7 @@ STATUS_KEYS: Final = (
     "tma", "wh", "dwo", "eto", "trx", "nrg",
     "wst", "ccw", "rssi", "lbr", "lse", "clp", "tof", "tds", "rbc", "rbt",
     "cards", *(f"c{index}e" for index in range(CARD_COUNT)),
+    "lmo", "awp", "fup", "fst", "cdi", "tpa", "fhz", "whs", "whg", "whb", "who", "cus",
 )  # fmt: skip
 
 FILTER_MIN_FIRMWARE: Final = 51.4
@@ -187,6 +203,32 @@ def _adapter(status: Mapping[str, Any]) -> Adapter | None:
     return Adapter.ADAPTER_16A if adi else Adapter.NONE
 
 
+def _charging_duration(status: Mapping[str, Any]) -> float | None:
+    """Duration of the current or last charging in s (``cdi``)."""
+    cdi = status.get("cdi")
+    if not isinstance(cdi, dict):
+        return None
+    kind, value = to_int(cdi.get("type")), to_float(cdi.get("value"))
+    if value is None:
+        return None
+    if kind == CDI_DURATION:
+        return round(value / 1000, 3)
+    uptime = get_float(status, "rbt")
+    if kind == CDI_COUNTING and uptime is not None and uptime >= value:
+        return round((uptime - value) / 1000, 3)
+    return None
+
+
+def _grid_frequency(status: Mapping[str, Any]) -> float | None:
+    """Frequency of the grid; the charger sends 0 if unknown."""
+    frequency = get_float(status, "fhz")
+    return round(frequency, 3) if frequency else None
+
+
+def _kwh(status: Mapping[str, Any], key: str) -> float | None:
+    return round_or_none(get_float(status, key, 0.001), 5)
+
+
 def parse_status(status: Mapping[str, Any]) -> ChargerStatus:
     """Convert a status of API v2 to :class:`ChargerStatus`."""
     error_code = get_int(status, "err")
@@ -237,5 +279,17 @@ def parse_status(status: Mapping[str, Any]) -> ChargerStatus:
         variant=get_int(status, "var"),
         friendly_name=get_str(status, "fna"),
         charging_reason=get_int(status, "modelStatus"),
+        logic_mode=_lookup(LOGIC_MODE, get_int(status, "lmo")),
+        eco_max_price=get_float(status, "awp"),
+        use_pv_surplus=get_bool(status, "fup"),
+        pv_starting_power=get_float(status, "fst"),
+        charging_duration=_charging_duration(status),
+        power_average=round_or_none(get_float(status, "tpa"), 1),
+        grid_frequency=_grid_frequency(status),
+        session_energy_solar=_kwh(status, "whs"),
+        session_energy_grid=_kwh(status, "whg"),
+        session_energy_battery=_kwh(status, "whb"),
+        session_energy_other=_kwh(status, "who"),
+        cable_unlock_status=_lookup(CABLE_UNLOCK, get_int(status, "cus")),
         raw=dict(status),
     )
