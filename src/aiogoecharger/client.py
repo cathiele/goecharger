@@ -19,6 +19,7 @@ from .const import (
     ApiVersion,
     CableLockMode,
     ForceState,
+    LogicMode,
     PhaseMode,
     StopMode,
 )
@@ -54,6 +55,13 @@ def _base_url(host: str) -> URL:
     if not url.host:
         raise ValueError(f"invalid host: {host}")
     return url.with_path("").with_query(None).with_fragment(None)
+
+
+def _check_finite(value: float, name: str) -> float:
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number, got {value}")
+    return value
 
 
 def _check_current(current: int) -> int:
@@ -422,6 +430,30 @@ class GoeCharger:
         await self._require(ApiVersion.V2, "Phase mode")
         value = {PhaseMode.AUTO: 0, PhaseMode.ONE: 1, PhaseMode.THREE: 2}[PhaseMode(mode)]
         await self.async_set_raw({"psm": value})
+
+    async def async_set_logic_mode(self, mode: LogicMode) -> None:
+        """Set the charging mode: default, eco or next trip (``lmo``, API v2 only)."""
+        await self._require(ApiVersion.V2, "Logic mode")
+        value = {LogicMode.DEFAULT: 3, LogicMode.ECO: 4, LogicMode.NEXT_TRIP: 5}[LogicMode(mode)]
+        await self.async_set_raw({"lmo": value})
+
+    async def async_set_eco_max_price(self, price: float) -> None:
+        """Set the price in ct/kWh below which eco mode charges (``awp``, API v2 only)."""
+        await self._require(ApiVersion.V2, "Eco price")
+        await self.async_set_raw({"awp": _check_finite(price, "price")})
+
+    async def async_set_use_pv_surplus(self, use: bool) -> None:  # noqa: FBT001
+        """Charge with PV surplus in eco mode (``fup``, API v2 only)."""
+        await self._require(ApiVersion.V2, "PV surplus")
+        await self.async_set_raw({"fup": bool(use)})
+
+    async def async_set_pv_starting_power(self, power: float) -> None:
+        """Set the PV surplus in W from which charging starts (``fst``, API v2 only)."""
+        await self._require(ApiVersion.V2, "PV starting power")
+        power = _check_finite(power, "power")
+        if power < 0:
+            raise ValueError(f"power must be at least 0, got {power}")
+        await self.async_set_raw({"fst": power})
 
     async def async_reboot(self) -> None:
         """Restart the charger (``rst``, API v2 only)."""

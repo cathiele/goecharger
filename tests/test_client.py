@@ -18,6 +18,7 @@ from aiogoecharger import (
     GoeChargerNotSupportedError,
     GoeChargerResponseError,
     GoeChargerSetError,
+    LogicMode,
     PhaseMode,
     StopMode,
 )
@@ -281,6 +282,10 @@ async def test_charge_limit_invalid_v1(energy: float) -> None:
         lambda c: c.async_set_force_state(ForceState.ON),
         lambda c: c.async_set_phase_mode(PhaseMode.ONE),
         lambda c: c.async_reboot(),
+        lambda c: c.async_set_logic_mode(LogicMode.ECO),
+        lambda c: c.async_set_eco_max_price(10),
+        lambda c: c.async_set_use_pv_surplus(True),
+        lambda c: c.async_set_pv_starting_power(1400),
     ],
 )
 async def test_v2_only(fake: FakeCharger, serve: Serve, call: Callable[[GoeCharger], Any]) -> None:
@@ -318,6 +323,14 @@ V2_SETTERS = [
     (lambda c: c.async_set_phase_mode(PhaseMode.AUTO), "psm=0", {"psm": 0}),
     (lambda c: c.async_set_phase_mode(PhaseMode.ONE), "psm=1", {"psm": 1}),
     (lambda c: c.async_set_phase_mode(PhaseMode.THREE), "psm=2", {"psm": 2}),
+    (lambda c: c.async_set_logic_mode(LogicMode.DEFAULT), "lmo=3", {"lmo": 3}),
+    (lambda c: c.async_set_logic_mode(LogicMode.ECO), "lmo=4", {"lmo": 4}),
+    (lambda c: c.async_set_logic_mode(LogicMode.NEXT_TRIP), "lmo=5", {"lmo": 5}),
+    (lambda c: c.async_set_eco_max_price(12.5), "awp=12.5", {"awp": 12.5}),
+    (lambda c: c.async_set_eco_max_price(-2), "awp=-2.0", {"awp": -2.0}),
+    (lambda c: c.async_set_use_pv_surplus(True), "fup=true", {"fup": True}),
+    (lambda c: c.async_set_use_pv_surplus(False), "fup=false", {"fup": False}),
+    (lambda c: c.async_set_pv_starting_power(2000), "fst=2000.0", {"fst": 2000.0}),
     (lambda c: c.async_set_raw({"fna": 'my "charger"'}), "fna=%22my%20%5C%22charger%5C%22%22", {}),
     (
         lambda c: c.async_set_raw({"amp": 8, "frc": 2}),
@@ -453,3 +466,19 @@ async def test_v1_round_trip(fake: FakeCharger, serve: Serve) -> None:
     assert status.access_control is AccessControl.AUTOMATIC
     assert status.led_auto_off is True
     assert status.button_currents[1] == 16
+
+
+@pytest.mark.parametrize(
+    ("call", "message"),
+    [
+        (lambda c: c.async_set_eco_max_price(float("nan")), "price must be a finite"),
+        (lambda c: c.async_set_pv_starting_power(float("inf")), "power must be a finite"),
+        (lambda c: c.async_set_pv_starting_power(-1), "power must be at least 0"),
+    ],
+)
+async def test_v2_settings_invalid(
+    fake: FakeCharger, serve: Serve, call: Callable[[GoeCharger], Any], message: str
+) -> None:
+    async with GoeCharger(await serve(fake), api_version=ApiVersion.V2) as charger:
+        with pytest.raises(ValueError, match=message):
+            await call(charger)

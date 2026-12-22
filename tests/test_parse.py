@@ -12,9 +12,11 @@ from aiogoecharger import (
     Adapter,
     ApiVersion,
     CableLockMode,
+    CableUnlockStatus,
     CarState,
     ChargerError,
     ForceState,
+    LogicMode,
     Measurements,
     PhaseMode,
     Phases,
@@ -425,3 +427,50 @@ def test_conversions() -> None:
     assert to_str(5) == "5"
     assert to_str({"a": 1}) is None
     assert to_str(None) is None
+
+
+def test_parse_v2_modes_and_session_details() -> None:
+    """Charging mode, eco and PV settings, charging duration, energy by source."""
+    status = parse_v2(load_fixture("v2/v4_fw60.6_charging.json"))
+    assert status.logic_mode is LogicMode.DEFAULT
+    assert status.eco_max_price == 3
+    assert status.use_pv_surplus is False
+    assert status.pv_starting_power == 1400
+    # cdi type 0: charging since rbt 7605215323, now rbt 7605340291
+    assert status.charging_duration == 124.968
+    assert status.power_average == 2858.9
+    assert status.grid_frequency == 49.942
+    assert status.session_energy_solar == 0
+    assert status.session_energy_other == 0.14333
+    assert status.cable_unlock_status is CableUnlockStatus.LOCKED
+
+    connected = parse_v2(load_fixture("v2/v4_fw60.6_connected.json"))
+    # cdi type 1: duration of the last charging in ms
+    assert connected.charging_duration == 107.291
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            {"lmo": 4, "cus": 5, "fhz": 0, "cdi": None},
+            (LogicMode.ECO, CableUnlockStatus.UNLOCKED_POWER_OUTAGE, None, None),
+        ),
+        (
+            {"lmo": 5, "cus": 2, "cdi": {"type": 0, "value": 10}, "rbt": 5},
+            (LogicMode.NEXT_TRIP, CableUnlockStatus.UNLOCK_FAILED, None, None),
+        ),
+        ({"lmo": 9, "cus": 9, "cdi": {"type": 7, "value": 1}}, (None, None, None, None)),
+        ({}, (None, None, None, None)),
+        ({"cdi": {"type": 1}}, (None, None, None, None)),
+    ],
+)
+def test_parse_v2_modes_unusual_values(raw: dict, expected: tuple) -> None:
+    """Unknown codes, a frequency of 0 and missing keys (older firmware) give None."""
+    status = parse_v2(raw)
+    assert (
+        status.logic_mode,
+        status.cable_unlock_status,
+        status.grid_frequency,
+        status.charging_duration,
+    ) == expected
