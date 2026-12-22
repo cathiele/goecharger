@@ -32,12 +32,10 @@ Changelog = "https://github.com/vistalba/aiogoecharger/releases"
 
 [dependency-groups]
 dev = [
-    "goecharger==0.0.16",
     "mypy>=1.13",
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
     "pytest-cov>=6.0",
-    "requests>=2.32",
     "ruff>=0.8",
 ]
 
@@ -68,10 +66,6 @@ strict = true
 python_version = "3.13"
 mypy_path = "src"
 packages = ["aiogoecharger"]
-
-[[tool.mypy.overrides]]
-module = ["goecharger.*"]
-ignore_missing_imports = true
 
 [tool.ruff]
 target-version = "py313"
