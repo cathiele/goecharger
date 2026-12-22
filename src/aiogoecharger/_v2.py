@@ -70,7 +70,8 @@ CABLE_LOCK: Final = {
     2: CableLockMode.LOCKED,
 }
 # "psm" is not in the official key table, but is sent by current firmwares
-# and used by the go-e app (0 = auto, 1 = force one phase, 2 = force three phases).
+# and used by the go-e app: 0 = auto, 1 = one phase, 2 = three phases
+# (checked: 1 while charging on one phase, see tests/fixtures/v2).
 PHASE_MODE: Final = {0: PhaseMode.AUTO, 1: PhaseMode.ONE, 2: PhaseMode.THREE}
 
 CARD_COUNT: Final = 10

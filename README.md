@@ -195,18 +195,19 @@ by byte) and that the same values are read. Intentional differences:
 
 ## Checked with a real charger
 
-`tests/fixtures/*/v4_fw60.6_connected.json` were recorded at the same time
-from one charger (hardware v4, firmware 60.6) via API v1 and v2.
-`test_v1_and_v2_agree` checks that both give the same values. This confirmed:
+`tests/fixtures/*/v4_fw60.6_{connected,charging}.json` were recorded from one
+charger (hardware v4, 11 kW, firmware 60.6), each time via API v1 and v2 at
+the same moment. `test_v1_and_v2_agree` checks that both give the same values.
+This confirmed:
 
 - units: `wh` in Wh = `dws` × 10 Ws, `eto` in Wh = 100 × v1 `eto`, `c0e` ... `c9e` in Wh
+- `nrg` (API v2): current in A, power in W, power factor in % (API v1: 0.1 A,
+  0.1 kW, 0.01 kW for the total, cut off to whole numbers)
 - `pha` (API v2) is a list in the order of the v1 bits: L1-L3 after, then L1-L3 before the contactor
 - with `stp` off, API v1 keeps `dwo`, API v2 sends `dwo: null`
 - `tof` (API v2) is in minutes, LED colors are `"#RRGGBB"`, `clp` holds the button levels
-- `psm` exists (here `2`) although it is not in the official key table
-
-Still to check with a recording **while charging**: the units of current and
-power in `nrg` with API v2 (documented as A and W) and the power factor.
+- `psm` exists although it is not in the official key table: `1` while
+  charging on one phase (`fsp: true`), `2` for three phases
 
 Not supported: `hsa` (`httpStaAuthentication`, not documented) and the go-eController.
 

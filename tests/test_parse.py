@@ -289,18 +289,20 @@ def test_v2_real_charger() -> None:
     assert status.rssi == -47
 
 
-def test_v1_and_v2_agree() -> None:
+@pytest.mark.parametrize("label", ["connected", "charging"])
+def test_v1_and_v2_agree(label: str) -> None:
     """The same charger at the same time: API v1 and v2 give the same values.
 
-    Only differences: resolution (v1: 0.1 kWh), v2 only fields, and the
-    charge limit (v1 keeps "dwo" while "stp" is off, v2 sets "dwo" to null).
+    Only differences: resolution (v1: 0.1 kWh, 0.1 A, 0.1 kW, 0.01 kW for the
+    total power, cut off), v2 only fields, and the charge limit (v1 keeps
+    "dwo" while "stp" is off, v2 sets "dwo" to null).
     """
-    v1 = parse_v1(load_fixture("v1/v4_fw60.6_connected.json"))
-    v2 = parse_v2(load_fixture("v2/v4_fw60.6_connected.json"))
+    v1 = parse_v1(load_fixture(f"v1/v4_fw60.6_{label}.json"))
+    v2 = parse_v2(load_fixture(f"v2/v4_fw60.6_{label}.json"))
     for name in (
         "serial_number", "firmware", "car_state", "error", "error_code", "access_control",
         "allow_charging", "stop_mode", "current", "absolute_max_current", "cable_max_current",
-        "cable_lock_mode", "adapter", "phases", "measurements", "wifi_connected",
+        "cable_lock_mode", "adapter", "phases", "wifi_connected",
         "led_brightness", "led_auto_off", "button_currents", "timezone_offset",
         "timezone_dst_offset", "reboot_counter",
     ):  # fmt: skip
@@ -311,6 +313,37 @@ def test_v1_and_v2_agree() -> None:
         assert card_v1 == pytest.approx(card_v2, abs=0.1)
     assert v1.uptime_ms == pytest.approx(v2.uptime_ms, abs=1000)
     assert (v1.charge_limit, v2.charge_limit) == (18.0, None)
+
+    m1, m2 = v1.measurements, v2.measurements
+    assert m1 is not None
+    assert m2 is not None
+    assert m1.voltage == m2.voltage
+    assert m1.voltage_n == m2.voltage_n
+    assert m1.power_factor == m2.power_factor
+    assert m1.power_factor_n == m2.power_factor_n
+    for a, b in zip(m1.current, m2.current, strict=True):
+        assert 0 <= b - a < 0.1  # v1 cuts off to 0.1 A
+    for a, b in zip(m1.power, m2.power, strict=True):
+        assert 0 <= b - a < 100  # v1 cuts off to 0.1 kW
+    assert 0 <= m2.power_total - m1.power_total < 10  # v1 cuts off to 0.01 kW
+
+
+def test_v2_real_charging() -> None:
+    """Units of "nrg" with API v2 (charging on one phase with 6 A)."""
+    status = parse_v2(load_fixture("v2/v4_fw60.6_charging.json"))
+    assert status.car_state is CarState.CHARGING
+    assert status.force_state is ForceState.ON
+    assert status.charging_reason == 3  # ChargingBecauseForceStateOn
+    assert status.allowed_current == 6.0
+    assert status.phase_mode is PhaseMode.ONE
+    # pha [true, false, false, true, true, true] = v1 pha 57
+    assert status.phases == Phases((True, True, True), (True, False, False))
+    assert status.measurements is not None
+    assert status.measurements.current == (5.852000237, 0.0, 0.0)  # A
+    assert status.measurements.power == (1309.178955, 0.0, 0.0)  # W
+    assert status.measurements.power_total == 1309.178955  # W
+    assert status.measurements.power_factor == (94.95536041, 0.0, 0.0)  # %
+    assert status.session_energy == 0.14333
 
 
 @pytest.mark.parametrize(
