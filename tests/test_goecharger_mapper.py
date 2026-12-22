@@ -184,6 +184,23 @@ class TestGoeChargerMapper(TestCase):
         self.assertEqual(32, status.get('charger_temp'))
         self.assertEqual([30.55, 31.55, 32.55, 33.55], [status.get('charger_temp%d' % i) for i in range(4)])
 
+    def test_map_temperatures_with_null(self):
+        # A sensor can send null (cathiele/homeassistant-goecharger#60).
+        status = self.__helper_get_mapped_key('tma', [30.5, None, 31.0, None])
+        self.assertEqual(30, status.get('charger_temp'))
+        self.assertEqual([30.5, None, 31.0, None], [status.get('charger_temp%d' % i) for i in range(4)])
+
+    def test_map_temperatures_all_null(self):
+        status = self.__helper_get_mapped_key('tma', [None, None])
+        self.assertIsNone(status.get('charger_temp'))
+        self.assertEqual([None, None, 0.0, 0.0], [status.get('charger_temp%d' % i) for i in range(4)])
+
+    def test_map_temperatures_two_sensors_unchanged(self):
+        # Without null nothing changes: missing sensors count as 0 as before.
+        status = self.__helper_get_mapped_key('tma', [29.875, 34.375])
+        self.assertEqual(16, status.get('charger_temp'))
+        self.assertEqual([29.88, 34.38, 0.0, 0.0], [status.get('charger_temp%d' % i) for i in range(4)])
+
     def test_map_temperatures_old_firmware_tmp_only(self):
         apiResponse = dict(SAMPLE_API_STATUS_RESPONSE)
         del apiResponse['tma']
