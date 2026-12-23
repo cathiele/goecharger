@@ -114,6 +114,13 @@ def _wifi_connected(status: Mapping[str, Any]) -> bool | None:
     return None if wst is None else wst == WIFI_CONNECTED
 
 
+def _current(status: Mapping[str, Any]) -> int | None:
+    # "amx" is the current set without writing it to flash, used while it
+    # is above 0. Firmware 042 does not update "amp" with it.
+    amx = get_int(status, "amx")
+    return amx or get_int(status, "amp")
+
+
 def parse_status(status: Mapping[str, Any]) -> ChargerStatus:
     """Convert a status of API v1 to :class:`ChargerStatus`."""
     error_code = get_int(status, "err")
@@ -130,7 +137,7 @@ def parse_status(status: Mapping[str, Any]) -> ChargerStatus:
         access_control=_lookup(ACCESS, get_int(status, "ast")),
         allow_charging=get_bool(status, "alw"),
         stop_mode=_lookup(STOP_MODE, get_int(status, "stp")),
-        current=get_int(status, "amp"),
+        current=_current(status),
         absolute_max_current=get_int(status, "ama"),
         cable_max_current=get_int(status, "cbl"),
         cable_lock_mode=_lookup(CABLE_LOCK, get_int(status, "ust")),

@@ -100,7 +100,9 @@ answers per key with `true` or an error text.
 
 **`amx` vs. `amp` (API v1).** `amp` is written to flash, `amx` is not (it goes
 back to `amp` after a restart). The default (`amx`) is meant for values that
-change often, for example PV surplus charging.
+change often, for example PV surplus charging. `current` is `amx` while it is
+above 0, else `amp`: firmware 042 (hardware v2) does not update `amp` with
+`amx`.
 
 **Allow charging (API v2).** API v2 has no writable `alw`.
 `async_set_allow_charging(True)` sets `frc` to *neutral*, so the charger logic
@@ -120,7 +122,7 @@ charger does not send it.
 | `force_state` | `ForceState` | – | `frc` |
 | `access_control` | `AccessControl` | `ast` | `acs` |
 | `stop_mode` | `StopMode` | `stp` | derived: `kwh` when `dwo` is set |
-| `current` | A | `amp` | `amp` |
+| `current` | A | `amx` if above 0, else `amp` | `amp` |
 | `absolute_max_current` | A | `ama` | `ama` |
 | `allowed_current` | A | – | `acu` |
 | `cable_max_current` | A | `cbl` | `cbl` |
