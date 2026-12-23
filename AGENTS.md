@@ -14,7 +14,7 @@ Published on PyPI.
 - go-e API v1: [goecharger/go-eCharger-API-v1](https://github.com/goecharger/go-eCharger-API-v1)
 - go-e API v2: [goecharger/go-eCharger-API-v2](https://github.com/goecharger/go-eCharger-API-v2),
   keys per firmware in `API_KEYS_FIRMWARE/`
-- [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/),
+- [Integration Quality Scale](https://contributors.home-assistant.io/core/quality-scale/),
   rules that concern a library: `async-dependency`, `inject-websession`,
   `strict-typing`
 - Home Assistant skill [`ha-integration-knowledge`](https://github.com/home-assistant/core/blob/dev/.claude/skills/ha-integration-knowledge/SKILL.md)
