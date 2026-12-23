@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from datetime import time
 
     from .const import (
         AccessControl,
@@ -143,6 +144,10 @@ class ChargerStatus:
     """Eco mode: charge with PV surplus (v2 ``fup``)."""
     pv_starting_power: float | None = None
     """PV surplus in W from which charging starts (v2 ``fst``)."""
+    next_trip_time: time | None = None
+    """Next trip mode: departure time, local time of the charger (v2 ``att``)."""
+    next_trip_energy: float | None = None
+    """Next trip mode: energy to charge until the departure in kWh (v2 ``ate``)."""
     charging_duration: float | None = None
     """Duration of the current or last charging in s (v2 ``cdi``)."""
     power_average: float | None = None

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from datetime import time
 from typing import Any
 
 import pytest
@@ -446,6 +447,22 @@ def test_conversions() -> None:
     assert to_str(None) is None
 
 
+@pytest.mark.parametrize(
+    ("att", "expected"),
+    [
+        pytest.param(0, time(0, 0), id="midnight"),
+        pytest.param(86399, time(23, 59, 59), id="last-second"),
+        pytest.param(86400, None, id="too-large"),
+        pytest.param(-1, None, id="negative"),
+        pytest.param(None, None, id="null"),
+    ],
+)
+def test_parse_v2_next_trip_time(att: int | None, expected: time | None) -> None:
+    """att: seconds since the start of the day."""
+    raw = {**load_fixture("v2/v4_fw60.6_charging.json"), "att": att}
+    assert parse_v2(raw).next_trip_time == expected
+
+
 def test_parse_v2_modes_and_session_details() -> None:
     """Charging mode, eco and PV settings, charging duration, energy by source."""
     status = parse_v2(load_fixture("v2/v4_fw60.6_charging.json"))
@@ -453,6 +470,8 @@ def test_parse_v2_modes_and_session_details() -> None:
     assert status.eco_max_price == 3
     assert status.use_pv_surplus is False
     assert status.pv_starting_power == 1400
+    assert status.next_trip_time == time(6, 0)
+    assert status.next_trip_energy == 18
     # cdi type 0: charging since rbt 7605215323, now rbt 7605340291
     assert status.charging_duration == 124.968
     assert status.power_average == 2858.9

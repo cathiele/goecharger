@@ -50,6 +50,8 @@ V2_WRITABLE = frozenset(
         "awp",
         "fup",
         "fst",
+        "att",
+        "ate",
         "trx",
         "lse",
         "cid",

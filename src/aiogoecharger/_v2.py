@@ -7,6 +7,7 @@ Values are JSON. ``/api/set`` answers with ``{"<key>": true}`` or an error text.
 
 from __future__ import annotations
 
+from datetime import time
 from typing import TYPE_CHECKING, Any, Final
 
 from ._convert import (
@@ -104,8 +105,11 @@ STATUS_KEYS: Final = (
     "tma", "wh", "dwo", "eto", "trx", "nrg",
     "wst", "ccw", "rssi", "lbr", "lse", "clp", "tof", "tds", "rbc", "rbt",
     "cards", *(f"c{index}e" for index in range(CARD_COUNT)),
-    "lmo", "awp", "fup", "fst", "cdi", "tpa", "fhz", "whs", "whg", "whb", "who", "cus",
+    "lmo", "awp", "fup", "fst", "att", "ate",
+    "cdi", "tpa", "fhz", "whs", "whg", "whb", "who", "cus",
 )  # fmt: skip
+
+SECONDS_PER_DAY: Final = 24 * 3600
 
 FILTER_MIN_FIRMWARE: Final = 51.4
 """Firmware since which ``filter`` takes a comma separated list."""
@@ -225,6 +229,14 @@ def _grid_frequency(status: Mapping[str, Any]) -> float | None:
     return round(frequency, 3) if frequency else None
 
 
+def _next_trip_time(status: Mapping[str, Any]) -> time | None:
+    # Seconds since the start of the day
+    seconds = get_int(status, "att")
+    if seconds is None or not 0 <= seconds < SECONDS_PER_DAY:
+        return None
+    return time(seconds // 3600, seconds // 60 % 60, seconds % 60)
+
+
 def _kwh(status: Mapping[str, Any], key: str) -> float | None:
     return round_or_none(get_float(status, key, 0.001), 5)
 
@@ -283,6 +295,8 @@ def parse_status(status: Mapping[str, Any]) -> ChargerStatus:
         eco_max_price=get_float(status, "awp"),
         use_pv_surplus=get_bool(status, "fup"),
         pv_starting_power=get_float(status, "fst"),
+        next_trip_time=_next_trip_time(status),
+        next_trip_energy=_kwh(status, "ate"),
         charging_duration=_charging_duration(status),
         power_average=round_or_none(get_float(status, "tpa"), 1),
         grid_frequency=_grid_frequency(status),

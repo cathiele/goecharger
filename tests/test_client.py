@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import time
 from typing import Any
 
 import aiohttp
@@ -286,6 +287,8 @@ async def test_charge_limit_invalid_v1(energy: float) -> None:
         lambda c: c.async_set_eco_max_price(10),
         lambda c: c.async_set_use_pv_surplus(True),
         lambda c: c.async_set_pv_starting_power(1400),
+        lambda c: c.async_set_next_trip_time(time(7, 30)),
+        lambda c: c.async_set_next_trip_energy(20),
     ],
 )
 async def test_v2_only(fake: FakeCharger, serve: Serve, call: Callable[[GoeCharger], Any]) -> None:
@@ -331,6 +334,10 @@ V2_SETTERS = [
     (lambda c: c.async_set_use_pv_surplus(True), "fup=true", {"fup": True}),
     (lambda c: c.async_set_use_pv_surplus(False), "fup=false", {"fup": False}),
     (lambda c: c.async_set_pv_starting_power(2000), "fst=2000.0", {"fst": 2000.0}),
+    (lambda c: c.async_set_next_trip_time(time(7, 30)), "att=27000", {"att": 27000}),
+    (lambda c: c.async_set_next_trip_time(time(23, 59, 59)), "att=86399", {"att": 86399}),
+    (lambda c: c.async_set_next_trip_energy(18.5), "ate=18500", {"ate": 18500}),
+    (lambda c: c.async_set_next_trip_energy(0), "ate=0", {"ate": 0}),
     (lambda c: c.async_set_raw({"fna": 'my "charger"'}), "fna=%22my%20%5C%22charger%5C%22%22", {}),
     (
         lambda c: c.async_set_raw({"amp": 8, "frc": 2}),
@@ -468,12 +475,21 @@ async def test_v1_round_trip(fake: FakeCharger, serve: Serve) -> None:
     assert status.button_currents[1] == 16
 
 
+async def test_next_trip_time_needs_time(fake: FakeCharger, serve: Serve) -> None:
+    async with GoeCharger(await serve(fake), api_version=ApiVersion.V2) as charger:
+        with pytest.raises(TypeError, match=r"departure must be a datetime\.time"):
+            await charger.async_set_next_trip_time("07:30")  # type: ignore[arg-type]
+    assert fake.requests == []
+
+
 @pytest.mark.parametrize(
     ("call", "message"),
     [
         (lambda c: c.async_set_eco_max_price(float("nan")), "price must be a finite"),
         (lambda c: c.async_set_pv_starting_power(float("inf")), "power must be a finite"),
         (lambda c: c.async_set_pv_starting_power(-1), "power must be at least 0"),
+        (lambda c: c.async_set_next_trip_energy(float("nan")), "energy must be a finite"),
+        (lambda c: c.async_set_next_trip_energy(-1), "energy must be at least 0"),
     ],
 )
 async def test_v2_settings_invalid(

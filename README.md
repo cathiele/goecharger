@@ -88,6 +88,8 @@ advanced Internet settings: *Local HTTP API v2* (hardware v3 and newer) and/or
 | `async_set_eco_max_price(ct/kWh)` | – | `awp` |
 | `async_set_use_pv_surplus(bool)` | – | `fup` |
 | `async_set_pv_starting_power(W)` | – | `fst` |
+| `async_set_next_trip_time(datetime.time)` | – | `att` (seconds since the start of the day) |
+| `async_set_next_trip_energy(kWh)` | – | `ate` (Wh) |
 | `async_reboot()` | – | `rst` |
 
 Currents are whole amperes from 6 to 32; other values raise `ValueError`.
@@ -149,6 +151,7 @@ charger does not send it.
 | `logic_mode` | `LogicMode` | – | `lmo` |
 | `eco_max_price` | ct/kWh | – | `awp` |
 | `use_pv_surplus`, `pv_starting_power` | –, W | – | `fup`, `fst` |
+| `next_trip_time`, `next_trip_energy` | `datetime.time`, kWh | – | `att`, `ate` |
 | `charging_duration` | s | – | `cdi` (current or last charging) |
 | `power_average` | W | – | `tpa` (30 s) |
 | `grid_frequency` | Hz | – | `fhz` (`None` if the charger sends 0) |
