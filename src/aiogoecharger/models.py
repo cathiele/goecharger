@@ -78,7 +78,7 @@ class ChargerStatus:
     stop_mode: StopMode | None = None
     """API v1: ``stp``. API v2: derived, :attr:`StopMode.KWH` when ``dwo`` is set."""
     current: int | None = None
-    """Charging current setting in A (``amp``)."""
+    """Charging current setting in A (``amp``; API v1: ``amx`` if above 0)."""
     absolute_max_current: int | None = None
     """Largest current that can be set in A (``ama``)."""
     allowed_current: float | None = None

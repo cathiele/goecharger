@@ -81,6 +81,23 @@ def test_v1_charging() -> None:
     assert status.raw == raw
 
 
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        pytest.param({"amp": "16", "amx": "10"}, 10, id="fw042-amx-set"),
+        pytest.param({"amp": "16", "amx": "16"}, 16, id="fw042-equal"),
+        pytest.param({"amp": "6", "amx": "0"}, 6, id="fw60.6-amx-unset"),
+        pytest.param({"amp": "16"}, 16, id="no-amx"),
+    ],
+)
+def test_v1_current_amx(values: dict[str, str], expected: int) -> None:
+    """The current is "amx" if above 0, else "amp" (firmware 042 keeps "amp")."""
+    raw = {k: v for k, v in load_fixture("v1/fw033_sample.json").items() if k != "amx"}
+    raw.update(values)
+
+    assert parse_v1(raw).current == expected
+
+
 def test_v1_documentation_sample() -> None:
     """Sample with tma and tmp (firmware 033)."""
     status = parse_v1(load_fixture("v1/fw033_sample.json"))
